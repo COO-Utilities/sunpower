@@ -212,8 +212,20 @@ class SunpowerCryocooler(HardwareSensorBase):
         010000 (16) Watchdog Error
         100000 (32) Temperature Sensor Error
         Or any combination of the above.
+
+        The controller replies with the code as a binary string (e.g. "101000"),
+        which is converted to an int (e.g. 40). Returns None if there is no
+        reply or the reply cannot be parsed.
         """
-        return parse_single_value(self._send_and_read("ERROR"))
+        reply = self._send_and_read("ERROR")
+        if len(reply) < 2:
+            self.report_error(f"No error code in reply: {reply}")
+            return None
+        try:
+            return int(reply[1].strip(), 2)
+        except ValueError:
+            self.report_error(f"Failed to parse error code: {reply[1]}")
+            return None
 
     def get_version(self):
         """Get the firmware version of the Sunpower cryocooler."""
@@ -224,7 +236,7 @@ class SunpowerCryocooler(HardwareSensorBase):
         return parse_single_value(self._send_and_read("TC"))
 
     def get_reject_temp(self):
-        """Get the temperature of the reject heat."""
+        """Get the reject temperature in degrees Celsius."""
         return parse_single_value(self._send_and_read("TEMP RJ"))
 
     def get_target_temp(self):
@@ -254,9 +266,20 @@ class SunpowerCryocooler(HardwareSensorBase):
         return parse_single_value(self._send_and_read("PWOUT"))
 
     def get_current_commanded_power(self):
-        """Get the current commanded power of the cryocooler."""
+        """Get the current commanded power of the cryocooler.
+
+        The value is read from the fourth line of the reply. Returns None if
+        the reply is too short or the value cannot be parsed.
+        """
         retval = self._send_and_read("E")
-        return float(retval[3])
+        if len(retval) < 4:
+            self.report_error(f"Incomplete reply to 'E': {retval}")
+            return None
+        try:
+            return float(retval[3])
+        except ValueError:
+            self.report_error(f"Failed to parse commanded power: {retval[3]}")
+            return None
 
     def set_commanded_power(self, watts: float):
         """Set the commanded power for the cryocooler in watts."""

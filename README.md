@@ -13,6 +13,7 @@ A collection of Python interfaces for communicating with HISPEC FEI components.
 
 ## Requirements
 
+- Python 3.10 or later
 - Install base class from https://github.com/COO-Utilities/hardware_device_base
 
 ## Installation
@@ -27,17 +28,30 @@ pip install .
 from sunpower_cryocooler import SunpowerCryocooler
 
 controller = SunpowerCryocooler()
-controller.connect('/dev/ttyUSB0', 9600, con_type="serial")
+controller.connect("/dev/ttyUSB0", 9600, con_type="serial")
 
-print("\n".join(controller.get_status()))
-controller.set_target_temp(300.0)
+# Full STATUS report (list of reply lines)
+print("\n".join(controller.get_cryo_status()))
+
+# Temperature control
+controller.set_target_temp(80.0)
 controller.turn_on_cooler()
-print("\n".join(controller.get_commanded_power()))
-print("\n".join(controller.get_measured_power()))
+print(f"Target temp:    {controller.get_target_temp()} K")
+print(f"Cold head temp: {controller.get_cold_head_temp()} K")
+print(f"Reject temp:    {controller.get_reject_temp()} C")
+
+# Power
 controller.set_commanded_power(10.0)
-print("\n".join(controller.get_reject_temp()))
-print("\n".join(controller.get_cold_head_temp()))
-print("\n".join(controller.get_error()))
+print(f"Commanded power: {controller.get_commanded_power()} W")
+print(f"Measured power:  {controller.get_measured_power()} W")
+
+# Errors (int, 0 = no error; see Error Codes below)
+error = controller.get_error()
+if error:
+    print(f"Controller error code: {error} ({error:06b})")
+
+controller.turn_off_cooler()
+controller.disconnect()
 ```
 
 ### TCP Connection
@@ -47,15 +61,28 @@ from sunpower_cryocooler import SunpowerCryocooler
 controller = SunpowerCryocooler()
 controller.connect("192.168.29.100", 10016, con_type="tcp")
 
-print("\n".join(controller.get_status()))
-controller.set_target_temp(300.0)
+# Full STATUS report (list of reply lines)
+print("\n".join(controller.get_cryo_status()))
+
+# Temperature control
+controller.set_target_temp(80.0)
 controller.turn_on_cooler()
-print("\n".join(controller.get_commanded_power()))
-print("\n".join(controller.get_measured_power()))
+print(f"Target temp:    {controller.get_target_temp()} K")
+print(f"Cold head temp: {controller.get_cold_head_temp()} K")
+print(f"Reject temp:    {controller.get_reject_temp()} C")
+
+# Power
 controller.set_commanded_power(10.0)
-print("\n".join(controller.get_reject_temp()))
-print("\n".join(controller.get_cold_head_temp()))
-print("\n".join(controller.get_error()))
+print(f"Commanded power: {controller.get_commanded_power()} W")
+print(f"Measured power:  {controller.get_measured_power()} W")
+
+# Errors (int, 0 = no error; see Error Codes below)
+error = controller.get_error()
+if error:
+    print(f"Controller error code: {error} ({error:06b})")
+
+controller.turn_off_cooler()
+controller.disconnect()
 ```
 
 ### Error Codes
@@ -69,7 +96,10 @@ Sunpower controller errors are returned as integers with a six-digit binary code
 - 010000 (16) Watchdog Error
 - 100000 (32) Temperature Sensor Error
 
-The combination of all errors spans values from 0 to 63.
+The controller reports the code as a binary string (e.g. `101000`);
+`get_error()` converts it to an integer (e.g. `40` = Temperature Sensor Error +
+Non-Volatile Memory Error). The combination of all errors spans values from 0 to 63.
+`get_error()` returns `None` if the controller does not reply or the reply cannot be parsed.
 
 ## 🧪 Testing
 Unit tests are located in `tests/` directory and use `pytest` with `unittest.mock` to simulate hardware behavior — no physical sunpower controller is required.
@@ -94,18 +124,26 @@ classDiagram
         +serial.Serial ser
         +socket sock
         _send_and_read() List[str]
-        +get_status() List[str]
-        +get_error() Union[str, None]
-        +get_version() Union[str, None]
-        +get_coldhead_temp() Union[float, None]
-        +get_reject_temp() Union[float, None]
-        +get_target_temp() Union[float, None]
-        +set_target_temp() Union[float, None]
+        +get_atomic_value(item) Union[float, int, str, None]
+        +get_cryo_status() List[str]
+        +get_control_mode() List[str]
+        +get_model() List[str]
+        +get_sensor() List[str]
+        +get_error() Union[int, None]
+        +get_version() Union[float, str]
+        +get_cold_head_temp() Union[float, str]
+        +get_reject_temp() Union[float, str]
+        +get_target_temp() Union[float, str]
+        +set_target_temp(temp_kelvin) Union[float, str]
         +get_measured_power() Union[float, None]
-        +get_commanded_poer() Union[float, None]
+        +get_commanded_power() Union[float, str]
         +get_current_commanded_power() Union[float, None]
-        +set_commanded_power() Union[float, None]
-        +turn_on_cooler() Union[bool, None]
-        +turn_off_cooler() Union[bool, None]
+        +set_commanded_power(watts) Union[float, str]
+        +turn_on_cooler() Union[bool, str]
+        +set_cooler_to_power_mode() Union[bool, str]
+        +turn_off_cooler() Union[bool, str]
+        +get_pid_p() / set_pid_p(p)
+        +get_pid_i() / set_pid_i(p)
+        +get_pid_d() / set_pid_d(p)
     }
 ```
