@@ -1,5 +1,7 @@
 # sunpower
 
+[![TeamCity](https://img.shields.io/github/checks-status/COO-Utilities/sunpower/main?label=TeamCity)](http://plum.caltech.edu:8112/buildConfiguration/CooUtilities_sunpower) [![version](https://img.shields.io/github/v/tag/COO-Utilities/sunpower?sort=semver&label=version)](https://github.com/COO-Utilities/sunpower/tags) ![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue) <!-- teamcity-status -->
+
 A collection of Python interfaces for communicating with HISPEC FEI components.
 
 ## Features
